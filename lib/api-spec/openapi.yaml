@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: photoboothSINA.ai API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: scenarios
+    description: Scenario operations
+  - name: photos
+    description: Photo generation operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /scenarios:
+    get:
+      operationId: listScenarios
+      tags: [scenarios]
+      summary: List all available scenarios
+      responses:
+        "200":
+          description: List of scenarios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Scenario"
+
+  /photos/generate:
+    post:
+      operationId: generatePhoto
+      tags: [photos]
+      summary: Generate a realistic photo of the person in a scenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoGenerateInput"
+      responses:
+        "200":
+          description: Generated photo result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedPhoto"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Generation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /photos/analyze:
+    post:
+      operationId: analyzePhoto
+      tags: [photos]
+      summary: Analyze a photo and extract a description of the person
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoAnalyzeInput"
+      responses:
+        "200":
+          description: Analysis result with person description
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoAnalysis"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /photos/gif:
+    post:
+      operationId: generateGif
+      tags: [photos]
+      summary: Generate an animated GIF from a generated photo URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GifInput"
+      responses:
+        "200":
+          description: Animated GIF as base64
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedGif"
+        "500":
+          description: GIF generation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /photos/gallery:
+    get:
+      operationId: getGallery
+      tags: [photos]
+      summary: Get recent generated photos (in-memory session gallery)
+      responses:
+        "200":
+          description: Recent photos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GeneratedPhoto"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    Scenario:
+      type: object
+      required: [id, name, description, emoji, category]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        emoji:
+          type: string
+        category:
+          type: string
+        promptHint:
+          type: string
+
+    PhotoAnalyzeInput:
+      type: object
+      required: [imageBase64]
+      properties:
+        imageBase64:
+          type: string
+          description: Base64-encoded image data (with or without data URI prefix)
+
+    PhotoAnalysis:
+      type: object
+      required: [description, detected]
+      properties:
+        description:
+          type: string
+          description: Detailed description of the person for use in image generation
+        detected:
+          type: boolean
+          description: Whether a person was detected in the photo
+        traits:
+          type: object
+          properties:
+            age:
+              type: string
+            gender:
+              type: string
+            hair:
+              type: string
+            features:
+              type: string
+
+    PhotoGenerateInput:
+      type: object
+      required: [personDescription, scenarioId]
+      properties:
+        personDescription:
+          type: string
+          description: Detailed description of the person extracted from their photo
+        scenarioId:
+          type: string
+          description: ID of the scenario to place the person in
+        style:
+          type: string
+          enum: [realistic, cinematic, dramatic]
+          default: realistic
+        referenceImageBase64:
+          type: string
+          description: Optional base64 image of the original selfie. When provided, uses image editing for much better facial likeness.
+
+    GeneratedPhoto:
+      type: object
+      required: [id, scenarioId, scenarioName, imageUrl, createdAt]
+      properties:
+        id:
+          type: string
+        scenarioId:
+          type: string
+        scenarioName:
+          type: string
+        imageUrl:
+          type: string
+          description: URL or base64 data URI of the generated image
+        createdAt:
+          type: string
+          format: date-time
+        prompt:
+          type: string
+
+    GifInput:
+      type: object
+      required: [imageUrl, scenarioId]
+      properties:
+        imageUrl:
+          type: string
+        scenarioId:
+          type: string
+        motionStyle:
+          type: string
+          enum: [subtle, dynamic, cinematic]
+          default: subtle
+
+    GeneratedGif:
+      type: object
+      required: [gifUrl, id]
+      properties:
+        id:
+          type: string
+        gifUrl:
+          type: string
+          description: Base64 GIF data URI or hosted URL
+
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
